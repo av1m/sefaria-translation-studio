@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     }
     const data = await res.json();
     return Response.json(data);
-  } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 502 });
+  } catch (err: unknown) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
 }

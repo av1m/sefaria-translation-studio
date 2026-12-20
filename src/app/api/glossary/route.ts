@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     await writeFile(GLOSSARY_PATH, JSON.stringify(glossary, null, 2), "utf-8");
 
     return Response.json(glossary);
-  } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
 }

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Sefaria Translation Studio",
+  "version": "0.1.0",
+  "description": "Affiche tes traductions locales du Studio (fichiers Version JSON/CSV ou dossier synchronisé) dans le lecteur Sefaria.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Sefaria Translation Studio",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage", "unlimitedStorage", "alarms"],
+  "host_permissions": [
+    "https://www.sefaria.org/*",
+    "https://sefaria.org/*",
+    "https://www.sefaria.org.il/*",
+    "https://sefaria.org.il/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.sefaria.org/*",
+        "https://sefaria.org/*",
+        "https://www.sefaria.org.il/*",
+        "https://sefaria.org.il/*"
+      ],
+      "js": ["lib/matching.js", "lib/storage.js", "lib/folder-sync.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

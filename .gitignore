@@ -40,6 +40,9 @@ yarn-error.log*
 /src/data/versions/*.json
 !/src/data/versions/.gitkeep
 
+# local batch job state (contains draft text; never publish)
+/data/batch-jobs/
+
 # vercel
 .vercel
 

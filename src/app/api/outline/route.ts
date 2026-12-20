@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     const client = new SefariaClient();
     const outline = await buildOutline(indexTitle, client);
     return Response.json(outline);
-  } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 502 });
+  } catch (err: unknown) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
 }

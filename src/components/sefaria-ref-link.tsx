@@ -1,17 +1,17 @@
 import { refToSefariaUrl } from "@/lib/parse-ref";
 
 export function SefariaRefLink({
-  ref: sefariaRef,
+  reference,
   lang,
   className,
 }: {
-  ref: string;
+  reference: string;
   lang?: string;
   className?: string;
 }) {
   return (
     <a
-      href={refToSefariaUrl(sefariaRef, lang)}
+      href={refToSefariaUrl(reference, lang)}
       target="_blank"
       rel="noopener noreferrer"
       className={

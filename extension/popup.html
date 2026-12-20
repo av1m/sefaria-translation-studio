@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sefaria Translation Studio — Extension</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <img src="icons/icon32.png" alt="" width="24" height="24" />
+        <h1>Sefaria Translation Studio</h1>
+      </header>
+
+      <section class="primary-settings" aria-label="Aperçu dans Sefaria">
+        <label class="setting-row switch-row" for="global-enabled">
+          <span>Afficher les traductions</span>
+          <input id="global-enabled" class="switch" type="checkbox" checked />
+        </label>
+        <div class="setting-row">
+          <label class="field-label" for="target-language">Langue de traduction</label>
+          <select id="target-language" class="text-input language-select" disabled>
+            <option value="">Automatique</option>
+          </select>
+        </div>
+      </section>
+
+      <details id="sync-settings" class="disclosure">
+        <summary>Synchronisation <span id="sync-overview" class="summary-value" role="status"></span></summary>
+        <div class="disclosure-body">
+          <label class="setting-row switch-row" for="folder-sync-enabled">
+            <span>Synchronisation automatique</span>
+            <input id="folder-sync-enabled" class="switch" type="checkbox" />
+          </label>
+          <label class="field-label" for="studio-url">Adresse du Studio</label>
+          <div class="sync-row">
+            <input
+              id="studio-url"
+              class="text-input"
+              type="url"
+              value="http://localhost:3000"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button id="sync-now" type="button" class="btn-secondary">Synchroniser</button>
+          </div>
+          <div id="sync-status" class="sync-status" role="status" aria-live="polite"></div>
+        </div>
+      </details>
+
+      <details id="file-settings" class="disclosure">
+        <summary>Fichiers chargés <span id="file-count" class="summary-value">0</span></summary>
+        <div class="disclosure-body">
+          <button id="dropzone" class="dropzone" type="button">Importer des fichiers JSON ou CSV</button>
+          <input id="file-input" type="file" accept=".json,.csv,application/json,text/csv" multiple hidden />
+          <div class="list-actions">
+            <button id="enable-all" type="button" class="link-btn" hidden>Tout activer</button>
+            <button id="disable-all" type="button" class="link-btn" hidden>Tout désactiver</button>
+          </div>
+          <p id="empty-state" class="empty-state">Aucun fichier chargé.</p>
+          <ul id="file-list" class="file-list"></ul>
+        </div>
+      </details>
+      <div id="notice" class="notice" role="status"></div>
+    </main>
+
+    <script src="lib/matching.js"></script>
+    <script src="lib/storage.js"></script>
+    <script src="lib/folder-sync.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

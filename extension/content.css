@@ -1,0 +1,83 @@
+/* Injected translation styling inside Sefaria segments. */
+.contentSpan.sts-translation {
+  border-bottom: 1px dotted rgba(24, 52, 93, 0.22);
+}
+
+/* Commentary/source segments without a Sefaria translation are marked
+   `.segment.heOnly`, which hides `.contentSpan.translation`. Show the local
+   translation when one is available, without affecting `?lang=he` (where the
+   whole panel is `.readerPanel.hebrew` and content.js does not inject). */
+.contentSpan.translation.sts-translation.sts-force-display {
+  display: block !important;
+  margin-top: 4px;
+}
+
+.contentSpan.sts-translation .sts-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8effa;
+  color: #18345d;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  line-height: 1.45;
+  vertical-align: middle;
+  white-space: nowrap;
+  direction: ltr;
+  user-select: none;
+  cursor: help;
+}
+
+/* Small on-demand request control appended to Sefaria segment text when no
+   local or Sefaria translation exists in the target language. */
+.sts-request-btn {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid rgba(24, 52, 93, 0.28);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #18345d;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+  direction: ltr;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sts-request-btn:hover:not(:disabled) {
+  background: #e8effa;
+  border-color: rgba(24, 52, 93, 0.45);
+}
+
+.sts-request-btn:focus-visible {
+  outline: 2px solid #18345d;
+  outline-offset: 2px;
+}
+
+.sts-request-btn:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+
+.sts-request-success {
+  border-color: rgba(22, 101, 52, 0.32);
+  background: #ecfdf3;
+  color: #166534;
+  opacity: 1;
+}
+
+.sts-request-error {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: #fef2f2;
+  color: #b91c1c;
+}

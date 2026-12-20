@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseRef, refToSefariaUrl } from "../parse-ref";
+import { chapterRef, parseRef, refToSefariaUrl } from "../parse-ref";
 
 describe("parseRef", () => {
   it("parses sefaria.org URL with query params (Talmud)", () => {
@@ -78,7 +78,7 @@ describe("parseRef", () => {
     });
   });
 
-  it("handles Talmud range ref from URL", () => {
+  it("handles Talmud daf ref from URL", () => {
     const result = parseRef(
       "https://www.sefaria.org/Berakhot.2a"
     );
@@ -86,6 +86,30 @@ describe("parseRef", () => {
       ref: "Berakhot 2a",
       indexTitle: "Berakhot",
     });
+  });
+
+  it("parses dotted ranges and preserves punctuation in a Ref title", () => {
+    expect(parseRef("R. Bahya on Genesis.1.1-1.3")).toEqual({
+      ref: "R. Bahya on Genesis 1:1-1:3",
+      indexTitle: "R. Bahya on Genesis",
+    });
+  });
+});
+
+describe("chapterRef", () => {
+  it.each([
+    ["Genesis 10:2", "Genesis 10"],
+    ["https://www.sefaria.org/Bava_Metzia.79a.02?lang=bi", "Bava Metzia 79a"],
+    ["Meiri_on_Bava_Metzia.79a.2.1", "Meiri on Bava Metzia 79a"],
+    ["Genesis 1", "Genesis 1"],
+    ["Genesis 1:2-5", "Genesis 1"],
+    ["R. Bahya on Genesis.1.1-1.3", "R. Bahya on Genesis 1"],
+    ["Genesis 1-3", null],
+    ["Bava Metzia 79a:2-79b:1", null],
+    ["Genesis", null],
+    ["https://www.sefaria.org/Genesis.%ZZ", null],
+  ])("groups %s under %s", (ref, expected) => {
+    expect(chapterRef(ref)).toBe(expected);
   });
 });
 

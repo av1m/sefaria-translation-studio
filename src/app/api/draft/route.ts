@@ -1,9 +1,11 @@
 import { generateDraft } from "@/lib/draft-engine";
+import { resolveLlmConfig } from "@/lib/llm-config";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { ref, source, original, contextPack, llmConfig, targetLanguage } = body;
+    const { ref, source, original, contextPack, llmConfig, targetLanguage } =
+      body ?? {};
 
     if (!ref || !source) {
       return Response.json(
@@ -12,16 +14,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const config = {
-      provider: llmConfig?.provider || process.env.LLM_PROVIDER || "openai",
-      model: llmConfig?.model || process.env.LLM_MODEL || "gpt-5.6-terra",
-      apiKey: llmConfig?.apiKey || process.env.LLM_API_KEY || "",
-    };
-
-    if (!config.apiKey) {
+    const resolved = resolveLlmConfig(llmConfig);
+    if (!resolved.config) {
       return Response.json(
-        { error: "No LLM API key configured. Set LLM_API_KEY in .env.local" },
-        { status: 500 },
+        { error: resolved.error },
+        { status: resolved.status ?? 500 },
       );
     }
 
@@ -31,11 +28,14 @@ export async function POST(request: Request) {
       original,
       contextPack: contextPack ?? {},
       targetLanguage: targetLanguage ?? "fr",
-      llmConfig: config,
+      llmConfig: resolved.config,
     });
 
     return Response.json({ drafts: result.drafts });
-  } catch (err: any) {
-    return Response.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return Response.json(
+      { error: err instanceof Error ? err.message : String(err) },
+      { status: 500 },
+    );
   }
 }

@@ -52,7 +52,7 @@ export class SefariaClient {
     const actualLanguage = targetLanguageActual ?? "fr";
     const translationFamily = LANGUAGE_FAMILIES[actualLanguage] ?? actualLanguage;
     const url = `${this.baseUrl}/api/v3/texts/${encoded}?version=english|all&version=hebrew|all&version=${translationFamily}|all`;
-    const data = await this.fetchJson(url);
+    const data = await this.fetchJson<SefariaTextsResponse>(url);
     return {
       ref: data.ref,
       indexTitle: data.indexTitle,
@@ -73,7 +73,7 @@ export class SefariaClient {
   async getVersions(indexTitle: string): Promise<SefariaVersion[]> {
     const encoded = encodeURIComponent(indexTitle);
     const url = `${this.baseUrl}/api/texts/versions/${encoded}`;
-    const data: unknown[] = await this.fetchJson(url);
+    const data = await this.fetchJson<Partial<SefariaVersion>[]>(url);
     return data.map(mapVersion);
   }
 
@@ -96,7 +96,7 @@ export class SefariaClient {
     return this.fetchJson(url);
   }
 
-  private async fetchJson(url: string): Promise<any> {
+  private async fetchJson<T = unknown>(url: string): Promise<T> {
     const res = await this.fetch(url);
     if (!res.ok) {
       throw new Error(`Sefaria API error: ${res.status} for ${url}`);
@@ -105,7 +105,7 @@ export class SefariaClient {
   }
 }
 
-function mapVersion(raw: any): SefariaVersion {
+function mapVersion(raw: Partial<SefariaVersion>): SefariaVersion {
   return {
     versionTitle: raw.versionTitle ?? "",
     language: raw.language ?? "",
@@ -124,15 +124,16 @@ function hasContent(text: string | string[]): boolean {
   return typeof text === "string" && text.length > 0;
 }
 
-function extractTitles(data: any): string[] {
+function extractTitles(data: unknown): string[] {
   const titles: string[] = [];
   if (data && typeof data === "object") {
     for (const category of Object.values(data)) {
       if (category && typeof category === "object") {
-        for (const items of Object.values(category as Record<string, any>)) {
+        for (const items of Object.values(category as Record<string, unknown>)) {
           if (Array.isArray(items)) {
-            for (const item of items) {
-              if (item?.title) titles.push(item.title);
+            for (const item of items as unknown[]) {
+              if (item && typeof item === "object" && "title" in item &&
+                typeof item.title === "string" && item.title) titles.push(item.title);
             }
           }
         }

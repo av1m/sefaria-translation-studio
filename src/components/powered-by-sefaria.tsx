@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 const SEFARIA_HOME = "https://www.sefaria.org";
 
 const BADGE_SRC = {
@@ -22,13 +24,14 @@ export function PoweredBySefaria({
       title="Powered by Sefaria — not developed by Sefaria"
       className={`inline-flex shrink-0 ${className}`}
     >
-      <img
+      <Image
         src={BADGE_SRC[variant]}
         alt="Powered by Sefaria"
         width={154}
         height={80}
         className="h-10 w-auto"
-        loading={lazy ? "lazy" : undefined}
+        loading={lazy ? "lazy" : "eager"}
+        unoptimized
       />
     </a>
   );

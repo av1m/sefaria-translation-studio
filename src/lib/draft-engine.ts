@@ -136,6 +136,68 @@ export function assemblePrompt(
   return { system, user: parts.join("\n") };
 }
 
+function errorDetail(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const record = data as Record<string, unknown>;
+  const error = record.error;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object") {
+    const message = (error as Record<string, unknown>).message;
+    if (typeof message === "string") return message;
+  }
+  if (typeof record.message === "string") return record.message;
+  return null;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+async function parseResponse(res: Response, provider: string): Promise<unknown> {
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const detail = errorDetail(data) || `HTTP ${res.status}`;
+    throw new Error(`${provider} API error: ${detail}`);
+  }
+  if (!data) throw new Error(`${provider} API returned an empty response`);
+  return data;
+}
+
+function joinText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value
+    .map((part) => {
+      if (typeof part === "string") return part;
+      const record = asRecord(part);
+      if (record?.thought === true) return "";
+      const text = record?.text;
+      return typeof text === "string" ? text : "";
+    })
+    .join("");
+}
+
+function requireText(text: string, provider: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error(`${provider} API returned no text`);
+  return trimmed;
+}
+
+function chatCompletionText(data: unknown, provider: string): string {
+  const choices = asRecord(data)?.choices;
+  const first = Array.isArray(choices) ? asRecord(choices[0]) : null;
+  const message = asRecord(first?.message);
+  return requireText(joinText(message?.content), provider);
+}
+
 export const defaultLlmCaller: LlmCaller = async (messages, config) => {
   if (config.provider === "openai") {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -152,8 +214,7 @@ export const defaultLlmCaller: LlmCaller = async (messages, config) => {
         ],
       }),
     });
-    const data = await res.json();
-    return data.choices[0].message.content;
+    return chatCompletionText(await parseResponse(res, "OpenAI"), "OpenAI");
   }
 
   if (config.provider === "anthropic") {
@@ -171,8 +232,54 @@ export const defaultLlmCaller: LlmCaller = async (messages, config) => {
         messages: [{ role: "user", content: messages.user }],
       }),
     });
-    const data = await res.json();
-    return data.content[0].text;
+    const data = await parseResponse(res, "Anthropic");
+    return requireText(joinText(asRecord(data)?.content), "Anthropic");
+  }
+
+  if (config.provider === "gemini") {
+    const model = config.model.replace(/^models\//, "");
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": config.apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: messages.system }] },
+          contents: [{ role: "user", parts: [{ text: messages.user }] }],
+          generationConfig: { maxOutputTokens: 8192 },
+        }),
+      },
+    );
+    const data = asRecord(await parseResponse(res, "Gemini"));
+    const candidates = data?.candidates;
+    const first = Array.isArray(candidates) ? asRecord(candidates[0]) : null;
+    const content = asRecord(first?.content);
+    return requireText(joinText(content?.parts), "Gemini");
+  }
+
+  if (config.provider === "openrouter") {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.apiKey}`,
+        "X-Title": "Sefaria Translation Studio",
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages: [
+          { role: "system", content: messages.system },
+          { role: "user", content: messages.user },
+        ],
+      }),
+    });
+    return chatCompletionText(
+      await parseResponse(res, "OpenRouter"),
+      "OpenRouter",
+    );
   }
 
   throw new Error(`Unsupported provider: ${config.provider}`);

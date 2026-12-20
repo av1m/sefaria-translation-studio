@@ -1,27 +1,26 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   assemblePrompt,
+  defaultLlmCaller,
   generateDraft,
   LlmCaller,
   DraftRequest,
 } from "../draft-engine";
 
-const stubCaller: LlmCaller = async (messages) => {
-  (stubCaller as any).lastMessages = messages;
-  (stubCaller as any).callCount = ((stubCaller as any).callCount || 0) + 1;
-  return "Traduction française";
-};
-
-function lastPrompt() {
-  return (stubCaller as any).lastMessages as { system: string; user: string };
-}
-
-function resetStub() {
-  (stubCaller as any).callCount = 0;
-  (stubCaller as any).lastMessages = undefined;
-}
+const stubCaller = vi.fn<LlmCaller>(async () => "Traduction française");
 
 const baseLlmConfig = { provider: "openai", model: "gpt-4o", apiKey: "sk-test" };
+
+function mockFetchJson(payload: unknown, status = 200) {
+  const fetchMock = vi.fn<typeof fetch>(async () =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 describe("assemblePrompt", () => {
   it("single source includes <source> with Hebrew text", () => {
@@ -95,7 +94,7 @@ describe("assemblePrompt", () => {
 });
 
 describe("generateDraft", () => {
-  beforeEach(resetStub);
+  beforeEach(() => { stubCaller.mockClear(); });
 
   it("returns 1 draft for single source", async () => {
     const req: DraftRequest = {
@@ -121,6 +120,105 @@ describe("generateDraft", () => {
     };
     const result = await generateDraft(req, stubCaller);
     expect(result.drafts).toHaveLength(3);
-    expect((stubCaller as any).callCount).toBe(3);
+    expect(stubCaller).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("defaultLlmCaller providers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("calls OpenAI chat completions", async () => {
+    const fetchMock = mockFetchJson({
+      choices: [{ message: { content: "Bonjour" } }],
+    });
+    const result = await defaultLlmCaller(
+      { system: "sys", user: "usr" },
+      { provider: "openai", model: "gpt-6.1-terra", apiKey: "sk-test" },
+    );
+    expect(result).toBe("Bonjour");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer sk-test");
+    const body = JSON.parse(String(init?.body));
+    expect(body.model).toBe("gpt-6.1-terra");
+    expect(body.messages[0]).toEqual({ role: "system", content: "sys" });
+  });
+
+  it("calls Anthropic messages", async () => {
+    const fetchMock = mockFetchJson({
+      content: [{ type: "text", text: "Bonjour" }],
+    });
+    const result = await defaultLlmCaller(
+      { system: "sys", user: "usr" },
+      {
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+        apiKey: "sk-ant-test",
+      },
+    );
+    expect(result).toBe("Bonjour");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect(new Headers(init?.headers).get("x-api-key")).toBe("sk-ant-test");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      model: "claude-sonnet-5-5",
+      system: "sys",
+    });
+  });
+
+  it("calls Gemini generateContent", async () => {
+    const fetchMock = mockFetchJson({
+      candidates: [
+        { content: { parts: [{ text: "Bon" }, { text: "jour" }] } },
+      ],
+    });
+    const result = await defaultLlmCaller(
+      { system: "sys", user: "usr" },
+      {
+        provider: "gemini",
+        model: "gemini-4-hydrogen",
+        apiKey: "AIza-test",
+      },
+    );
+    expect(result).toBe("Bonjour");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+    );
+    expect(new Headers(init?.headers).get("x-goog-api-key")).toBe("AIza-test");
+    const body = JSON.parse(String(init?.body));
+    expect(body.systemInstruction.parts[0].text).toBe("sys");
+    expect(body.contents[0].parts[0].text).toBe("usr");
+  });
+
+  it("calls OpenRouter chat completions", async () => {
+    const fetchMock = mockFetchJson({
+      choices: [{ message: { content: "Bonjour" } }],
+    });
+    const result = await defaultLlmCaller(
+      { system: "sys", user: "usr" },
+      {
+        provider: "openrouter",
+        model: "openai/gpt-6.1-terra",
+        apiKey: "sk-or-test",
+      },
+    );
+    expect(result).toBe("Bonjour");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer sk-or-test");
+    expect(JSON.parse(String(init?.body)).model).toBe("openai/gpt-6.1-terra");
+  });
+
+  it("surfaces provider error messages", async () => {
+    mockFetchJson({ error: { message: "invalid api key" } }, 401);
+    await expect(
+      defaultLlmCaller(
+        { system: "sys", user: "usr" },
+        { provider: "openai", model: "gpt-6.1-terra", apiKey: "bad" },
+      ),
+    ).rejects.toThrow("OpenAI API error: invalid api key");
   });
 });
